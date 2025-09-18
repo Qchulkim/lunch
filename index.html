@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>오늘은 뭐 먹지?</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        .suggestion-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #f3f4f6;
+            padding: 8px 12px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            font-size: 1em;
+        }
+        .vote-btn {
+            background-color: #60a5fa;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background-color 0.2s;
+        }
+        .vote-btn:hover {
+            background-color: #3b82f6;
+        }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        #toast {
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0.3s, opacity 0.3s linear;
+        }
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white py-3 px-5 rounded-lg shadow-lg">
+        페이지 링크가 복사되었습니다!
+    </div>
+
+    <div class="container mx-auto p-4 md:p-8 max-w-4xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">오늘은 뭐 먹지? 🍱☕</h1>
+            <p class="text-gray-600 mt-2">팀원들과 메뉴를 공유하고, 간편하게 정산하세요!</p>
+            <div class="mt-4 flex justify-center items-center gap-4 flex-wrap">
+                <div class="flex items-center gap-2">
+                    <label for="current-date" class="font-medium">날짜:</label>
+                    <input type="date" id="current-date" class="p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <button id="share-btn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path d="M15 8a3 3 0 10-2.977-2.63l-4.94 2.47a3 3 0 100 4.319l4.94 2.47a3 3 0 10.895-1.789l-4.94-2.47a3.027 3.027 0 000-.74l4.94-2.47C13.456 7.68 14.19 8 15 8z" />
+                    </svg>
+                    링크 복사
+                </button>
+            </div>
+        </header>
+
+        <main>
+             <!-- 오늘의 점심 섹션 -->
+            <section id="lunch-section" class="bg-white p-6 rounded-2xl shadow-lg mb-8">
+                <div class="flex flex-wrap justify-between items-center mb-4 gap-4">
+                    <h2 class="text-2xl font-semibold">오늘의 점심 🍚</h2>
+                    <button id="recommend-lunch-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 transform hover:scale-105">
+                        랜덤 점심 추천!
+                    </button>
+                </div>
+
+                <div class="mb-4">
+                    <div id="lunch-recommendation" class="text-center bg-blue-50 p-4 rounded-lg mb-4 hidden">
+                        <p class="font-semibold text-lg text-blue-800"></p>
+                    </div>
+                    <label for="new-lunch-suggestion" class="font-medium">식당 추가하기:</label>
+                    <div class="flex gap-2 mt-1">
+                        <input type="text" id="new-lunch-suggestion" placeholder="예: 더진국 순대국밥" class="flex-grow p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                        <button id="add-lunch-suggestion-btn" class="bg-blue-200 hover:bg-blue-300 text-blue-800 font-bold py-2 px-4 rounded-lg transition">추가</button>
+                    </div>
+                    <div id="lunch-suggestion-list" class="mt-3">
+                        <!-- 점심 추천 목록 -->
+                    </div>
+                </div>
+                
+                <h3 class="text-lg font-medium mb-2">점심 정산 내역</h3>
+                <div class="overflow-x-auto">
+                    <table id="lunch-table" class="min-w-full bg-white border border-gray-200 rounded-lg">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="py-2 px-4 border-b text-center w-1/6">참석</th>
+                                <th class="py-2 px-4 border-b text-left w-1/4">이름</th>
+                                <th class="py-2 px-4 border-b text-left">메뉴</th>
+                                <th class="py-2 px-4 border-b text-left w-1/4">가격</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- 팀원별 점심 내역 자동 생성 -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-right mt-4 font-bold text-xl">
+                    총 점심 비용: <span id="lunch-total" class="text-blue-600">0</span>원
+                </div>
+            </section>
+
+            <!-- 티타임 섹션 -->
+            <section id="tea-section" class="bg-white p-6 rounded-2xl shadow-lg mb-8">
+                <div class="flex flex-wrap justify-between items-center mb-4 gap-4">
+                    <h2 class="text-2xl font-semibold">티타임 🍰</h2>
+                    <button id="recommend-tea-btn" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-2 px-4 rounded-lg transition duration-300 transform hover:scale-105">
+                        랜덤 카페 추천!
+                    </button>
+                </div>
+                 <div class="mb-4">
+                    <div id="tea-recommendation" class="text-center bg-purple-50 p-4 rounded-lg mb-4 hidden">
+                        <p class="font-semibold text-lg text-purple-800"></p>
+                    </div>
+                    <label for="new-tea-suggestion" class="font-medium">카페 추가하기:</label>
+                    <div class="flex gap-2 mt-1">
+                        <input type="text" id="new-tea-suggestion" placeholder="예: 스타벅스" class="flex-grow p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500">
+                        <button id="add-tea-suggestion-btn" class="bg-purple-200 hover:bg-purple-300 text-purple-800 font-bold py-2 px-4 rounded-lg transition">추가</button>
+                    </div>
+                    <div id="tea-suggestion-list" class="mt-3">
+                         <!-- 티타임 추천 목록 -->
+                    </div>
+                </div>
+
+                <h3 class="text-lg font-medium mb-2">티타임 정산 내역</h3>
+                <div class="overflow-x-auto">
+                    <table id="tea-table" class="min-w-full bg-white border border-gray-200 rounded-lg">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="py-2 px-4 border-b text-center w-1/6">참석</th>
+                                <th class="py-2 px-4 border-b text-left w-1/4">이름</th>
+                                <th class="py-2 px-4 border-b text-left">메뉴</th>
+                                <th class="py-2 px-4 border-b text-left w-1/4">가격</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- 팀원별 티타임 내역 자동 생성 -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="text-right mt-4 font-bold text-xl">
+                    총 티타임 비용: <span id="tea-total" class="text-purple-600">0</span>원
+                </div>
+            </section>
+            
+            <!-- 최종 정산 및 다운로드 -->
+            <section class="bg-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-semibold mb-4">최종 정산 💰</h2>
+                <div class="text-right mb-4 font-bold text-2xl text-red-600">
+                    오늘의 총계: <span id="grand-total">0</span>원
+                </div>
+                <button id="export-excel-btn" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold py-3 px-4 rounded-lg text-lg transition duration-300 flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                    정산하고 엑셀 파일로 다운로드
+                </button>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const teamMembers = ["성미란", "조윤민", "김신영", "윤혜선", "이정순", "이인혜", "김규철", "윤인아", "권영미", "주경선", "박윤정"];
+            
+            // 기본 추천 메뉴 삭제. 빈 배열에서 시작
+            let lunchSuggestions = [];
+            let teaSuggestions = [];
+
+            const lunchTableBody = document.getElementById('lunch-table').querySelector('tbody');
+            const teaTableBody = document.getElementById('tea-table').querySelector('tbody');
+            const lunchTotalSpan = document.getElementById('lunch-total');
+            const teaTotalSpan = document.getElementById('tea-total');
+            const grandTotalSpan = document.getElementById('grand-total');
+            const exportExcelBtn = document.getElementById('export-excel-btn');
+            const recommendLunchBtn = document.getElementById('recommend-lunch-btn');
+            const lunchRecommendationDiv = document.getElementById('lunch-recommendation');
+            const lunchRecommendationText = lunchRecommendationDiv.querySelector('p');
+            const newLunchSuggestionInput = document.getElementById('new-lunch-suggestion');
+            const addLunchSuggestionBtn = document.getElementById('add-lunch-suggestion-btn');
+            const lunchSuggestionListDiv = document.getElementById('lunch-suggestion-list');
+            const recommendTeaBtn = document.getElementById('recommend-tea-btn');
+            const teaRecommendationDiv = document.getElementById('tea-recommendation');
+            const teaRecommendationText = teaRecommendationDiv.querySelector('p');
+            const newTeaSuggestionInput = document.getElementById('new-tea-suggestion');
+            const addTeaSuggestionBtn = document.getElementById('add-tea-suggestion-btn');
+            const teaSuggestionListDiv = document.getElementById('tea-suggestion-list');
+            const dateInput = document.getElementById('current-date');
+            const shareBtn = document.getElementById('share-btn');
+            const toast = document.getElementById('toast');
+
+            function setDateToToday() {
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = (today.getMonth() + 1).toString().padStart(2, '0');
+                const day = today.getDate().toString().padStart(2, '0');
+                dateInput.value = `${year}-${month}-${day}`;
+            }
+
+            function createMemberTable(tbody, type) {
+                tbody.innerHTML = '';
+                teamMembers.forEach(member => {
+                    const row = tbody.insertRow();
+                    row.dataset.name = member;
+                    row.innerHTML = `
+                        <td class="py-2 px-4 border-b text-center">
+                            <input type="checkbox" data-type="${type}" class="attendance-check h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500" checked>
+                        </td>
+                        <td class="py-2 px-4 border-b font-medium">${member}</td>
+                        <td class="py-2 px-4 border-b">
+                            <input type="text" placeholder="메뉴 입력" data-type="${type}" class="menu-input w-full p-1 border border-gray-200 rounded">
+                        </td>
+                        <td class="py-2 px-4 border-b">
+                            <input type="number" placeholder="가격 입력" data-type="${type}" class="price-input w-full p-1 border border-gray-200 rounded">
+                        </td>
+                    `;
+                });
+            }
+            
+            function renderSuggestions(list, container, type) {
+                // 투표 순으로 정렬
+                list.sort((a, b) => b.votes - a.votes);
+                container.innerHTML = list.map(item => `
+                    <div class="suggestion-item">
+                        <span>${item.name} <span class="font-bold text-indigo-600">(${item.votes}표)</span></span>
+                        <button class="vote-btn" data-name="${item.name}" data-type="${type}">투표</button>
+                    </div>
+                `).join('');
+            }
+            
+            function updateTotals() {
+                let lunchTotal = 0;
+                let teaTotal = 0;
+                
+                document.querySelectorAll('#lunch-table tbody tr').forEach(row => {
+                    if (row.querySelector('.attendance-check').checked) {
+                        const price = parseInt(row.querySelector('.price-input').value) || 0;
+                        lunchTotal += price;
+                    }
+                });
+
+                document.querySelectorAll('#tea-table tbody tr').forEach(row => {
+                    if (row.querySelector('.attendance-check').checked) {
+                        const price = parseInt(row.querySelector('.price-input').value) || 0;
+                        teaTotal += price;
+                    }
+                });
+
+                lunchTotalSpan.textContent = lunchTotal.toLocaleString();
+                teaTotalSpan.textContent = teaTotal.toLocaleString();
+                grandTotalSpan.textContent = (lunchTotal + teaTotal).toLocaleString();
+            }
+            
+            function setupEventListeners() {
+                document.body.addEventListener('change', (e) => {
+                    if (e.target.classList.contains('attendance-check')) {
+                        const row = e.target.closest('tr');
+                        const inputs = row.querySelectorAll('input:not([type="checkbox"])');
+                        inputs.forEach(input => {
+                            input.disabled = !e.target.checked;
+                            if(!e.target.checked) input.value = '';
+                        });
+                        updateTotals();
+                    }
+                });
+
+                document.body.addEventListener('input', (e) => {
+                    if(e.target.classList.contains('price-input') || e.target.classList.contains('menu-input')) {
+                        updateTotals();
+                    }
+                });
+                 document.body.addEventListener('click', (e) => {
+                    if(e.target.classList.contains('vote-btn')) {
+                        handleVote(e.target.dataset.name, e.target.dataset.type);
+                    }
+                });
+                
+                addLunchSuggestionBtn.addEventListener('click', () => addSuggestion('lunch'));
+                newLunchSuggestionInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') addSuggestion('lunch'); });
+                
+                addTeaSuggestionBtn.addEventListener('click', () => addSuggestion('tea'));
+                newTeaSuggestionInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') addSuggestion('tea'); });
+
+                recommendLunchBtn.addEventListener('click', () => showRecommendation('lunch'));
+                recommendTeaBtn.addEventListener('click', () => showRecommendation('tea'));
+
+                shareBtn.addEventListener('click', () => {
+                    const url = window.location.href;
+                    navigator.clipboard.writeText(url).then(() => {
+                        toast.classList.add('show');
+                        setTimeout(() => { toast.classList.remove('show'); }, 2000);
+                    });
+                });
+            }
+
+             function handleVote(name, type) {
+                if (type === 'lunch') {
+                    const suggestion = lunchSuggestions.find(s => s.name === name);
+                    if (suggestion) suggestion.votes++;
+                    renderSuggestions(lunchSuggestions, lunchSuggestionListDiv, 'lunch');
+                } else {
+                    const suggestion = teaSuggestions.find(s => s.name === name);
+                    if (suggestion) suggestion.votes++;
+                    renderSuggestions(teaSuggestions, teaSuggestionListDiv, 'tea');
+                }
+            }
+
+            function addSuggestion(type) {
+                if (type === 'lunch') {
+                    const suggestionText = newLunchSuggestionInput.value.trim();
+                    if(suggestionText && !lunchSuggestions.some(s => s.name === suggestionText)) {
+                        lunchSuggestions.push({ name: suggestionText, votes: 0 });
+                        renderSuggestions(lunchSuggestions, lunchSuggestionListDiv, 'lunch');
+                    }
+                    newLunchSuggestionInput.value = '';
+                } else {
+                    const suggestionText = newTeaSuggestionInput.value.trim();
+                    if(suggestionText && !teaSuggestions.some(s => s.name === suggestionText)) {
+                        teaSuggestions.push({ name: suggestionText, votes: 0 });
+                        renderSuggestions(teaSuggestions, teaSuggestionListDiv, 'tea');
+                    }
+                    newTeaSuggestionInput.value = '';
+                }
+            }
+
+            function showRecommendation(type) {
+                if (type === 'lunch' && lunchSuggestions.length > 0) {
+                    const randomIndex = Math.floor(Math.random() * lunchSuggestions.length);
+                    lunchRecommendationText.textContent = `오늘은 "${lunchSuggestions[randomIndex].name}" 어떠세요? 😋`;
+                    lunchRecommendationDiv.classList.remove('hidden');
+                } else if (type === 'tea' && teaSuggestions.length > 0) {
+                    const randomIndex = Math.floor(Math.random() * teaSuggestions.length);
+                    teaRecommendationText.textContent = `"${teaSuggestions[randomIndex].name}"에서 티타임을 즐겨보세요! ☕`;
+                    teaRecommendationDiv.classList.remove('hidden');
+                } else {
+                    const recommendationDiv = type === 'lunch' ? lunchRecommendationDiv : teaRecommendationDiv;
+                    const recommendationText = type === 'lunch' ? lunchRecommendationText : teaRecommendationText;
+                    recommendationText.textContent = "먼저 메뉴를 추가해주세요! 🥺";
+                    recommendationDiv.classList.remove('hidden');
+                }
+            }
+
+            exportExcelBtn.addEventListener('click', () => {
+                const settlement = {};
+                
+                document.querySelectorAll('#lunch-table tbody tr').forEach(row => {
+                    if (row.querySelector('.attendance-check').checked) {
+                        const name = row.dataset.name;
+                        const menu = row.querySelector('.menu-input').value.trim();
+                        const price = parseInt(row.querySelector('.price-input').value) || 0;
+                        if(menu && price > 0) {
+                             if (!settlement[name]) settlement[name] = { lunch: 0, tea: 0, lunch_details: [], tea_details: [] };
+                             settlement[name].lunch += price;
+                             settlement[name].lunch_details.push(`${menu}(${price.toLocaleString()})`);
+                        }
+                    }
+                });
+
+                document.querySelectorAll('#tea-table tbody tr').forEach(row => {
+                    if (row.querySelector('.attendance-check').checked) {
+                        const name = row.dataset.name;
+                        const menu = row.querySelector('.menu-input').value.trim();
+                        const price = parseInt(row.querySelector('.price-input').value) || 0;
+                        if(menu && price > 0) {
+                             if (!settlement[name]) settlement[name] = { lunch: 0, tea: 0, lunch_details: [], tea_details: [] };
+                             settlement[name].tea += price;
+                             settlement[name].tea_details.push(`${menu}(${price.toLocaleString()})`);
+                        }
+                    }
+                });
+
+                const settlementData = Object.keys(settlement).map(name => {
+                    const person = settlement[name];
+                    const total = person.lunch + person.tea;
+                    return {
+                        '이름': name,
+                        '점심 메뉴': person.lunch_details.join(', '),
+                        '점심 금액': person.lunch,
+                        '티타임 메뉴': person.tea_details.join(', '),
+                        '티타임 금액': person.tea,
+                        '개인별 합계': total
+                    };
+                });
+
+                const lunchTotal = Object.values(settlement).reduce((sum, p) => sum + p.lunch, 0);
+                const teaTotal = Object.values(settlement).reduce((sum, p) => sum + p.tea, 0);
+                
+                if (settlementData.length > 0) {
+                     settlementData.push({});
+                     settlementData.push({
+                        '이름': '총계', '점심 금액': lunchTotal, '티타임 금액': teaTotal, '개인별 합계': lunchTotal + teaTotal
+                    });
+                } else {
+                    const originalButtonColor = exportExcelBtn.style.backgroundColor;
+                    exportExcelBtn.textContent = "정산할 내역이 없습니다!";
+                    exportExcelBtn.style.backgroundColor = '#ef4444'; // red-500
+                    setTimeout(() => {
+                        exportExcelBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg> 정산하고 엑셀 파일로 다운로드`;
+                        exportExcelBtn.style.backgroundColor = originalButtonColor;
+                    }, 2000);
+                    return;
+                }
+               
+                const worksheet = XLSX.utils.json_to_sheet(settlementData);
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, '오늘의 정산');
+
+                worksheet['!cols'] = [ { wch: 20 }, { wch: 40 }, { wch: 15 }, { wch: 40 }, { wch: 15 }, { wch: 15 }];
+                
+                const dateString = dateInput.value;
+                XLSX.writeFile(workbook, `팀_정산_${dateString}.xlsx`);
+            });
+
+            function init() {
+                setDateToToday();
+                createMemberTable(lunchTableBody, 'lunch');
+                createMemberTable(teaTableBody, 'tea');
+                renderSuggestions(lunchSuggestions, lunchSuggestionListDiv, 'lunch');
+                renderSuggestions(teaSuggestions, teaSuggestionListDiv, 'tea');
+                updateTotals();
+                setupEventListeners();
+            }
+
+            init();
+        });
+    </script>
+
+</body>
+</html>
+
